@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blendworks — The Portmanteau Factory</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #171310; color: #f5ead9;
+    font-family: Georgia, 'Times New Roman', serif; }
+  #app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 18px 28px; }
+  .screen { display: none; width: 100%; max-width: 1060px; flex: 1; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; }
+  h1 { font-size: 64px; margin: 6px 0 0; letter-spacing: 6px; color: #ffb347; text-shadow: 0 3px 0 #7a3b00; }
+  .tagline { font-size: 22px; font-style: italic; color: #e8c98f; margin: 2px 0 14px; }
+  .panel { background: #241c16; border: 2px solid #6b4a26; border-radius: 14px; padding: 18px 26px; width: 100%; }
+  .howto h2, .panel h2 { margin: 0 0 10px; font-size: 24px; color: #ffb347; }
+  .howto ol { margin: 0; padding-left: 24px; font-size: 19px; line-height: 1.55; }
+  .howto li b { color: #ffd98a; }
+  .twist { margin-top: 12px; font-size: 19px; line-height: 1.5; border-top: 1px dashed #6b4a26; padding-top: 12px; }
+  .twist b { color: #9be3a0; }
+  .controls { margin-top: 10px; font-size: 16px; color: #cbb493; }
+  .big-btn { margin-top: 18px; font-family: inherit; font-size: 24px; font-weight: bold; color: #241505;
+    background: linear-gradient(#ffd98a, #ffb347); border: none; border-radius: 12px; padding: 14px 44px;
+    cursor: pointer; box-shadow: 0 4px 0 #7a3b00; }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a3b00; }
+  #best-line { margin-top: 14px; font-size: 17px; color: #cbb493; font-style: italic; }
+  /* ---- HUD ---- */
+  #hud { display: flex; justify-content: space-between; width: 100%; font-size: 19px; margin-bottom: 8px; padding-right: 125px; /* clear the fixed mute button */ }
+  #hud .pill { background: #241c16; border: 1px solid #6b4a26; border-radius: 999px; padding: 6px 16px; }
+  #hud-tier { color: #9be3a0; }
+  #hud-streak { color: #ff9d6b; }
+  #timer-wrap { width: 100%; height: 16px; background: #2c231b; border-radius: 999px; overflow: hidden;
+    border: 1px solid #6b4a26; margin-bottom: 6px; position: relative; }
+  #timer-bar { height: 100%; background: linear-gradient(90deg, #ffb347, #ff7b2f); width: 100%; }
+  #timer-bar.low { background: linear-gradient(90deg, #ff5b4d, #c81e1e); }
+  #timer-text { position: absolute; right: 10px; top: -1px; font-size: 12px; color: #fff; }
+  /* ---- machine ---- */
+  #machine { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0 4px; }
+  .ingredient { background: #2c231b; border: 2px solid #8a5a2b; border-radius: 12px; padding: 16px 22px;
+    font-size: 34px; font-weight: bold; letter-spacing: 3px; color: #ffe9c4; min-width: 260px; text-align: center; }
+  .ingredient small { display: block; font-size: 13px; letter-spacing: 2px; color: #cbb493; font-weight: normal; margin-bottom: 4px; }
+  .fuse-op { font-size: 40px; color: #ffb347; }
+  .furnace { font-size: 15px; color: #cbb493; text-align: center; margin-bottom: 8px; font-style: italic; }
+  #hint-text { font-size: 20px; color: #e8c98f; margin-bottom: 12px; }
+  #tiles { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; min-height: 56px; }
+  .tile { width: 46px; height: 56px; border: 2px solid #6b4a26; border-radius: 8px; background: #241c16;
+    display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; color: #ffe9c4; }
+  .tile.filled { border-color: #ffb347; background: #3a2a17; }
+  .tile.hinted { color: #9be3a0; border-color: #9be3a0; }
+  #message { min-height: 26px; font-size: 18px; color: #ffb3a0; margin-bottom: 8px; }
+  #message.warn { color: #ffb3a0; }
+  /* ---- keyboard ---- */
+  #keyboard { display: flex; flex-direction: column; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .kb-row { display: flex; gap: 6px; }
+  .kb-key { font-family: inherit; font-size: 18px; font-weight: bold; width: 44px; height: 46px; border-radius: 8px;
+    border: 1px solid #6b4a26; background: #2c231b; color: #f5ead9; cursor: pointer; }
+  .kb-key:hover { background: #3a2c1e; }
+  .kb-key.wide { width: 92px; font-size: 15px; }
+  .kb-key.enter { width: 110px; background: #ffb347; color: #241505; border-color: #7a3b00; }
+  #play-actions { display: flex; gap: 12px; }
+  .act-btn { font-family: inherit; font-size: 17px; padding: 10px 22px; border-radius: 10px; cursor: pointer;
+    border: 1px solid #6b4a26; background: #241c16; color: #f5ead9; }
+  .act-btn:disabled { opacity: 0.4; cursor: default; }
+  .hidden { display: none !important; }
+  /* ---- reveal ---- */
+  #reveal-panel { display: none; width: 100%; text-align: center; padding: 16px; }
+  #reveal-panel.show { display: block; }
+  .reveal-head { font-size: 34px; margin: 0 0 8px; }
+  .reveal-head.good { color: #9be3a0; }
+  .reveal-head.bad { color: #ff9d8a; }
+  #reveal-anatomy { font-size: 40px; font-weight: bold; letter-spacing: 2px; margin: 8px 0; }
+  .part-a { color: #7fd4ff; }
+  .part-b { color: #ffb347; }
+  .part-plus { color: #cbb493; }
+  .part-whole { color: #9be3a0; }
+  #reveal-from { font-size: 18px; color: #e8c98f; margin-bottom: 6px; }
+  #reveal-points { font-size: 22px; color: #ffd98a; margin-bottom: 12px; }
+  /* ---- game over ---- */
+  #final-score { font-size: 84px; color: #ffb347; line-height: 1; margin: 8px 0 0; }
+  #final-rank { font-size: 36px; color: #9be3a0; margin: 6px 0; }
+  #final-blurb { font-size: 20px; font-style: italic; color: #e8c98f; margin-bottom: 10px; }
+  #final-stats { font-size: 19px; color: #cbb493; margin-bottom: 6px; }
+  #mute-btn { position: fixed; top: 12px; right: 14px; z-index: 5; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="mute-btn" class="act-btn" data-action="mute" title="Mute / unmute">♪ Sound on</button>
+
+  <!-- Title / how-to-play -->
+  <section id="screen-title" class="screen active">
+    <h1>BLENDWORKS</h1>
+    <p class="tagline">The Portmanteau Factory — two words walk in, one word walks out.</p>
+    <div class="panel howto">
+      <h2>How to play</h2>
+      <ol>
+        <li>The furnace shows you <b>two words</b> and what the fused word <b>means</b>.</li>
+        <li><b>Type the blend</b> — the one word made by fusing them — and press <b>Enter</b>.</li>
+        <li>Example: <b>BREAKFAST + LUNCH</b> means “a late-morning meal” → <b>BRUNCH</b>.</li>
+        <li>10 rounds. Faster fuses score more; streaks pay extra. 3 wrong tries and the round is lost.</li>
+      </ol>
+      <p class="twist">The twist: every answer is a <b>portmanteau</b> — two words welded into one. After each
+      fuse the factory shows you the weld: which letters came from which word.</p>
+      <p class="controls">Controls: type letters · Enter to fuse · ? hint (−20 pts) · Esc skip · mouse works too (click the keys and buttons).</p>
+    </div>
+    <button class="big-btn" data-action="confirm">Start the furnace</button>
+    <p id="best-line"></p>
+  </section>
+
+  <!-- Play -->
+  <section id="screen-play" class="screen">
+    <div id="hud">
+      <span class="pill" id="hud-round">Round 1 / 10</span>
+      <span class="pill" id="hud-tier">Warm-up</span>
+      <span class="pill" id="hud-score">Score 0</span>
+      <span class="pill" id="hud-streak">Streak —</span>
+    </div>
+    <div id="timer-wrap"><div id="timer-bar"></div><span id="timer-text">25s</span></div>
+    <div id="machine">
+      <div class="ingredient"><small>WORD A</small><span id="word-a">BREAKFAST</span></div>
+      <div class="fuse-op">+</div>
+      <div class="ingredient"><small>WORD B</small><span id="word-b">LUNCH</span></div>
+      <div class="fuse-op">→</div>
+      <div class="ingredient"><small>FUSED WORD</small><span>?</span></div>
+    </div>
+    <p class="furnace">Feed both words into the furnace. One word comes out.</p>
+    <p id="hint-text">It means: a late-morning meal</p>
+    <div id="play-input">
+      <div id="tiles"></div>
+      <p id="message"></p>
+      <div id="keyboard">
+        <div class="kb-row">
+          <button class="kb-key" data-action="type" data-letter="Q">Q</button><button class="kb-key" data-action="type" data-letter="W">W</button><button class="kb-key" data-action="type" data-letter="E">E</button><button class="kb-key" data-action="type" data-letter="R">R</button><button class="kb-key" data-action="type" data-letter="T">T</button><button class="kb-key" data-action="type" data-letter="Y">Y</button><button class="kb-key" data-action="type" data-letter="U">U</button><button class="kb-key" data-action="type" data-letter="I">I</button><button class="kb-key" data-action="type" data-letter="O">O</button><button class="kb-key" data-action="type" data-letter="P">P</button>
+        </div>
+        <div class="kb-row">
+          <button class="kb-key" data-action="type" data-letter="A">A</button><button class="kb-key" data-action="type" data-letter="S">S</button><button class="kb-key" data-action="type" data-letter="D">D</button><button class="kb-key" data-action="type" data-letter="F">F</button><button class="kb-key" data-action="type" data-letter="G">G</button><button class="kb-key" data-action="type" data-letter="H">H</button><button class="kb-key" data-action="type" data-letter="J">J</button><button class="kb-key" data-action="type" data-letter="K">K</button><button class="kb-key" data-action="type" data-letter="L">L</button>
+        </div>
+        <div class="kb-row">
+          <button class="kb-key wide" data-action="type" data-letter="&#x232b;">⌫</button><button class="kb-key" data-action="type" data-letter="Z">Z</button><button class="kb-key" data-action="type" data-letter="X">X</button><button class="kb-key" data-action="type" data-letter="C">C</button><button class="kb-key" data-action="type" data-letter="V">V</button><button class="kb-key" data-action="type" data-letter="B">B</button><button class="kb-key" data-action="type" data-letter="N">N</button><button class="kb-key" data-action="type" data-letter="M">M</button><button class="kb-key enter" data-action="confirm">FUSE ⏎</button>
+        </div>
+      </div>
+      <div id="play-actions">
+        <button class="act-btn" id="hint-btn" data-action="hint">💡 Hint (−20 pts)</button>
+        <button class="act-btn" data-action="skip">Skip round</button>
+      </div>
+    </div>
+    <div id="reveal-panel">
+      <p class="reveal-head good" id="reveal-head">Fused!</p>
+      <p id="reveal-anatomy"></p>
+      <p id="reveal-from"></p>
+      <p id="reveal-points"></p>
+      <button class="big-btn" data-action="confirm">Next round ⏎</button>
+    </div>
+  </section>
+
+  <!-- Game over -->
+  <section id="screen-over" class="screen">
+    <h1>SHIFT OVER</h1>
+    <p class="tagline">The furnace cools. The words remain.</p>
+    <div class="panel" style="text-align:center">
+      <div id="final-score">0</div>
+      <div id="final-rank">Apprentice</div>
+      <p id="final-blurb"></p>
+      <p id="final-stats"></p>
+    </div>
+    <button class="big-btn" data-action="confirm">Play again</button>
+  </section>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
